@@ -51,7 +51,7 @@ dialog li{margin:5px 0}dialog::backdrop{background:rgba(90,67,52,.45)}
 /* board fx */
 .dot{animation:pu 1.2s infinite ease-in-out;transform-box:fill-box;transform-origin:center}
 .ring{animation:pu 1s infinite ease-in-out;transform-box:fill-box;transform-origin:center}
-.mv{animation:hop .62s cubic-bezier(.3,.6,.5,1);transform-box:fill-box;transform-origin:50% 100%}
+.mv{animation:hop .5s cubic-bezier(.3,.6,.5,1);transform-box:fill-box;transform-origin:50% 100%}
 .pop,.wp{animation:po .35s cubic-bezier(.3,1.6,.5,1) backwards;transform-box:fill-box;transform-origin:center}
 .wp{animation-delay:var(--dl,0s)}
 @keyframes pu{50%{transform:scale(1.22);opacity:.7}}
@@ -126,7 +126,7 @@ function start(){const n=+sn.value;let me=+ss.value;if(me<0||me>=n)me=Math.rando
  G={S,n,me,lv:+sl.value,order:n==3?[0,1,2,2,1,0]:[0,1,1,0],pi:0,turn:0,phase:'place',sel:-1,pend:null,last:null,wo:{},log:'',over:false,tt:0,msg:''};
  setup.style.display='none';tick()}
 function tick(){render();if(G.over)return;const p=G.phase=='place'?G.order[G.pi]:G.turn;
- if(p!=G.me)setTimeout(aiAct,G.phase=='place'?300:700)}
+ if(p!=G.me)setTimeout(aiAct,G.phase=='place'?120:260)}
 const wk=(c,d)=>d==0?cl(c,0)+',2':d==3?cl(c,3)+',1':c+','+d;
 function typeFor(o){const h=G.S.st.filter(s=>s.o==o).map(s=>s.t);return G.n==2?[0]:[0,1].filter(t=>!h.includes(t))}
 function place(o,t,c){const S=G.S;S.st.push({o,t,c});S.occ[c]=S.st.length-1;G.last={to:c};G.fx={pl:c};
@@ -205,7 +205,7 @@ function render(){const S=G.S,C=comps(S),mine=G.turn==G.me&&G.phase=='play'&&!G.
  for(let i=0;i<7;i++)h+=`<text x="${62+i*64}" y="19" fill="#b58f6a" font-size="14" text-anchor="middle">${'ABCDEFG'[i]}</text><text x="12" y="${67+i*64}" fill="#b58f6a" font-size="14" text-anchor="middle">${i+1}</text>`;
  const WL=[];for(let c=0;c<49;c++)for(const d of[1,2]){if(!(P.w[c]&(1<<d)))continue;const x=X(c),y=Y(c),o=G.wo[wk(c,d)],[a,b,e,f]=d==1?[x+64,y,x+64,y+64]:[x,y+64,x+64,y+64];
   WL.push({q:`x1="${a}" y1="${b}" x2="${e}" y2="${f}" stroke-linecap="round"`,col:COL[o]||'#bbb',dk:DK[o]||'#999',nw:wk(c,d)==fx.w})}
- const wc2=w=>w.nw?` class="wp" style="--dl:${fx.mv?.5:0}s"`:'';
+ const wc2=w=>w.nw?` class="wp" style="--dl:${fx.mv?.4:0}s"`:'';
  for(const w of WL)h+=`<line ${w.q}${wc2(w)} stroke="${w.dk}" stroke-width="9" transform="translate(0 3.5)"/>`;
  for(const w of WL)h+=`<line ${w.q}${wc2(w)} stroke="${w.col}" stroke-width="9"/>`;
  for(const w of WL)h+=`<line ${w.q}${wc2(w)} stroke="#fff" stroke-opacity=".6" stroke-width="2.5" transform="translate(-1 -1.5)"/>`;
