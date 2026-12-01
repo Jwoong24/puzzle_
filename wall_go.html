@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>벽바둑 II</title>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#12151a;--panel:#1b2028;--line:#323a46;--tx:#e8ebf0;--dim:#8f99a8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:radial-gradient(120% 80% at 50% 0%,#222a35 0%,var(--bg) 60%) fixed;color:var(--tx);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;min-height:100vh;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1{font:400 28px "Do Hyeon",sans-serif;margin:0;letter-spacing:2px}
+#app{max-width:1000px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-areas:"hd" "pl" "st" "bd" "bt"}
+#hd{grid-area:hd;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#pls{grid-area:pl;display:flex;gap:8px}
+#st{grid-area:st}
+#bw{grid-area:bd;justify-self:center;width:min(100%,calc(100vh - 250px),620px);min-width:280px}
+#bt{grid-area:bt;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+svg{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 0 1px #3a4350}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.pl{flex:1;min-width:0;padding:7px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);border-top:4px solid;transition:.2s}
+.pl.on{background:#2b3440;box-shadow:0 0 14px -2px var(--c);transform:translateY(-2px)}
+.pl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.pl small{color:var(--dim);font-size:12px;white-space:nowrap}
+.pl big{font:400 22px "Do Hyeon",sans-serif;line-height:1.1}
+button,select{font:inherit;color:var(--tx);background:#2b333d;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:active{transform:scale(.97)}button.pri{background:linear-gradient(#ff6a6f,#e5484d);border-color:#e5484d;color:#fff}
+#st{min-height:62px;display:flex;flex-direction:column;justify-content:center}
+#setup{position:fixed;inset:0;background:rgba(8,10,13,.9);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}
+#setup .card{width:min(100%,380px);display:flex;flex-direction:column;gap:12px;padding:20px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:14px;max-width:min(92vw,520px);max-height:88vh}
+dialog li{margin:5px 0}dialog::backdrop{background:rgba(0,0,0,.65)}
+.hint{color:var(--dim);font-size:13px}
+.dot{animation:pu 1.3s infinite ease-in-out;transform-box:fill-box;transform-origin:center}
+.ring{animation:pu 1s infinite ease-in-out;transform-box:fill-box;transform-origin:center}
+@keyframes pu{50%{transform:scale(1.22);opacity:.75}}
+@media(prefers-reduced-motion:reduce){.dot,.ring{animation:none}}
+@media(min-width:860px){#app{grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"hd hd" "bd pl" "bd st" "bd bt";align-items:start;grid-template-rows:auto auto auto 1fr}
+#pls{flex-direction:column}#bt{justify-content:flex-start}#bw{width:min(100%,calc(100vh - 110px),640px)}}
+@media(max-width:420px){h1{font-size:24px}.pl{padding:6px 7px}.pl big{font-size:19px}#app{padding:8px;gap:8px}}
+</style></head><body>
+<div id="app">
+ <div id="hd"><h1>벽바둑 II</h1><span class="hint">□ 곧게 1~2칸 · ○ 1칸 + 꺾어 1칸</span></div>
+ <div id="pls"></div><div class="card" id="st"></div>
+ <div id="bw"><svg id="bd" viewBox="0 0 488 488"></svg></div>
+ <div id="bt"><button id="undo" onclick="cancel()" style="display:none">이동 취소</button><button onclick="document.getElementById('rl').showModal()">규칙</button><button onclick="document.getElementById('setup').style.display='flex'">새 게임</button></div>
+</div>
+<div id="setup"><div class="card">
+ <h1>벽바둑 II</h1>
+ <label>인원<select id="sn"><option value="3">3인전 (AI 2명)</option><option value="2">1:1 (AI 1명)</option></select></label>
+ <label>내 순서<select id="ss"><option value="-1">무작위</option><option value="0">1번 (선공)</option><option value="1">2번</option><option value="2">3번 (3인전)</option></select></label>
+ <label>AI 난이도<select id="sl"><option value="0">쉬움</option><option value="1" selected>보통</option><option value="2">어려움</option></select></label>
+ <button class="pri" onclick="start()">게임 시작</button>
+</div></div>
+<dialog id="rl"><h3 style="margin-top:0">규칙 (데블스 플랜 3 · 벽바둑 II)</h3><ol>
+<li>7×7 판. 말은 □(사각)·○(원형) 두 종류. 3인전은 각자 □1+○1, 1:1은 □2+○2(○는 B2·F6 / F2·B6 고정).</li>
+<li>배치 순서: 3인전 1→2→3→3→2→1, 1:1은 선→후→후→선.</li>
+<li>내 차례에 말 하나를 반드시 이동: □는 한 방향 곧게 1~2칸, ○는 1칸 간 뒤 좌/우로 꺾어 1칸 더(또는 1칸만). 제자리는 없음. 다른 말·벽은 통과 불가.</li>
+<li>이동한 말의 네 면 중 벽 없는 면(판 가장자리 제외)에 벽을 반드시 하나 세움. 세울 면이 없는 칸엔 못 감.</li>
+<li>3인전에서만 각자 1번, 이동 경로의 벽 하나를 부수고 지나갈 수 있음(빨간 점).</li>
+<li>모든 말이 서로 다른 구역에 갈리면 종료. 내 말만 있는 구역의 칸 수 합이 큰 사람 승. 동점이면 가장 큰 단일 구역, 그래도 같으면 공동 승리.</li>
+<li>움직일 수 있는 말이 없으면 차례가 넘어감.</li></ol>
+<div class="hint">90초 제한 시간은 넣지 않았어요.</div><form method="dialog"><button>닫기</button></form></dialog>
+<script>
+const DR=[-1,0,1,0],DC=[0,1,0,-1],COL=['#ff5a5f','#4a95ff','#f7b32b'],NM=['빨강','파랑','노랑'];
+const cl=(c,d)=>{const r=(c/7|0)+DR[d],q=c%7+DC[d];return r<0||r>6||q<0||q>6?-1:r*7+q};
+const nm=c=>'ABCDEFG'[c%7]+((c/7|0)+1), pure=m=>m&&!(m&(m-1)), mixed=m=>m&(m-1);
+const cln=S=>({w:S.w.slice(),occ:S.occ.slice(),st:S.st.map(s=>({...s})),brk:S.brk.slice(),n:S.n});
+const broke=(mv,c,d)=>mv.b&&((mv.b[0]==c&&mv.b[1]==d)||(cl(mv.b[0],mv.b[1])==c&&mv.b[1]==(d+2)%4));
+function sides(S,mv){const r=[];for(let d=0;d<4;d++){if(cl(mv.to,d)<0)continue;if(!(S.w[mv.to]&(1<<d))||broke(mv,mv.to,d))r.push(d)}return r}
+function dests(S,si){const s=S.st[si],o=s.o,res=new Map();
+ const add=(to,b)=>{const k=res.get(to);if(!k||(k.b&&!b))res.set(to,{to,b})};
+ const step=(c,d,b)=>{const n=cl(c,d);if(n<0||S.occ[n]>=0)return null;if(!(S.w[c]&(1<<d)))return[n,b];if(!b&&S.brk[o]>0)return[n,[c,d]];return null};
+ for(let d=0;d<4;d++){const a=step(s.c,d,null);if(!a)continue;add(a[0],a[1]);
+  if(s.t==0){const b=step(a[0],d,a[1]);if(b)add(b[0],b[1])}
+  else for(const e of[(d+1)%4,(d+3)%4]){const b=step(a[0],e,a[1]);if(b)add(b[0],b[1])}}
+ return[...res.values()].filter(x=>sides(S,x).length)}
+function apply(S,si,mv,d){const T=cln(S),s=T.st[si];
+ if(mv.b){const[c,e]=mv.b,n=cl(c,e);T.w[c]&=~(1<<e);T.w[n]&=~(1<<((e+2)%4));T.brk[s.o]--}
+ T.occ[s.c]=-1;s.c=mv.to;T.occ[mv.to]=si;
+ if(d>=0){const n=cl(mv.to,d);T.w[mv.to]|=1<<d;T.w[n]|=1<<((d+2)%4)}return T}
+function comps(S){const lab=new Int8Array(49).fill(-1),sz=[],mk=[];let k=0;
+ for(let i=0;i<49;i++){if(lab[i]>=0)continue;const q=[i];lab[i]=k;let z=0,m=0;
+  while(q.length){const c=q.pop();z++;if(S.occ[c]>=0)m|=1<<S.st[S.occ[c]].o;
+   for(let d=0;d<4;d++){const n=cl(c,d);if(n>=0&&lab[n]<0&&!(S.w[c]&(1<<d))){lab[n]=k;q.push(n)}}}
+  sz.push(z);mk.push(m);k++}
+ return{lab,sz,mk}}
+const isOver=S=>comps(S).mk.every(m=>!mixed(m));
+const hasMoves=(S,p)=>S.st.some((s,i)=>s.o==p&&dests(S,i).length);
+function score(S,fin){const C=comps(S),sc=Array(S.n).fill(0),big=Array(S.n).fill(0);
+ C.sz.forEach((z,k)=>{const m=C.mk[k];if(pure(m)){const o=Math.log2(m)|0;sc[o]+=z;big[o]=Math.max(big[o],z)}});
+ if(fin)S.st.forEach(s=>{if(mixed(C.mk[C.lab[s.c]])){sc[s.o]++;big[s.o]=Math.max(big[s.o],1)}});
+ return{sc,big}}
+function ev(S,p,force){const C=comps(S),v=Array(S.n).fill(0);let mx=false;
+ for(let i=0;i<49;i++){const m=C.mk[C.lab[i]];if(!force&&pure(m))v[Math.log2(m)|0]++;else if(force||mixed(m))mx=true}
+ if(mx){const dist=new Int8Array(49).fill(-1),ow=new Int8Array(49).fill(-1);let fr=[];
+  S.st.forEach(s=>{dist[s.c]=0;ow[s.c]=s.o;fr.push(s.c)});let dd=0;
+  while(fr.length){const nx=[];dd++;for(const c of fr){if(ow[c]<0)continue;
+   for(let d=0;d<4;d++){const n=cl(c,d);if(n<0||(S.w[c]&(1<<d)))continue;
+    if(dist[n]<0){dist[n]=dd;ow[n]=ow[c];nx.push(n)}else if(dist[n]==dd&&ow[n]!=ow[c]&&ow[n]>=0)ow[n]=-2}}fr=nx}
+  for(let i=0;i<49;i++)if(ow[i]>=0&&(force||mixed(C.mk[C.lab[i]])))v[ow[i]]+=.7}
+ let o=-1e9;for(let i=0;i<S.n;i++)if(i!=p)o=Math.max(o,v[i]);
+ return(v[p]-o)*(mx||force?1:6)}
+
+let G=null;
+function start(){const n=+sn.value;let me=+ss.value;if(me<0||me>=n)me=Math.random()*n|0;
+ const S={w:new Uint8Array(49),occ:new Int8Array(49).fill(-1),st:[],brk:n==3?[1,1,1]:[0,0,0],n};
+ if(n==2)[[0,8],[0,40],[1,12],[1,36]].forEach(([o,c])=>{S.st.push({o,t:1,c});S.occ[c]=S.st.length-1});
+ G={S,n,me,lv:+sl.value,order:n==3?[0,1,2,2,1,0]:[0,1,1,0],pi:0,turn:0,phase:'place',sel:-1,pend:null,last:null,wo:{},log:'',over:false,tt:0,msg:''};
+ setup.style.display='none';tick()}
+function tick(){render();if(G.over)return;const p=G.phase=='place'?G.order[G.pi]:G.turn;
+ if(p!=G.me)setTimeout(aiAct,G.phase=='place'?300:700)}
+const wk=(c,d)=>d==0?cl(c,0)+',2':d==3?cl(c,3)+',1':c+','+d;
+function typeFor(o){const h=G.S.st.filter(s=>s.o==o).map(s=>s.t);return G.n==2?[0]:[0,1].filter(t=>!h.includes(t))}
+function place(o,t,c){const S=G.S;S.st.push({o,t,c});S.occ[c]=S.st.length-1;G.last={to:c};
+ G.log=`${NM[o]}: ${t?'○':'□'}를 ${nm(c)}에 배치`;G.pi++;
+ if(G.pi>=G.order.length){G.phase='play';G.turn=0}tick()}
+function aiPlace(){const S=G.S,o=G.order[G.pi];let best=null;const nz=[6,2,.3][G.lv];
+ for(let c=0;c<49;c++){if(S.occ[c]>=0)continue;for(const t of typeFor(o)){const T=cln(S);T.st.push({o,t,c});T.occ[c]=T.st.length-1;
+  const v=ev(T,o,true)+Math.random()*nz;if(!best||v>best.v)best={v,c,t}}}
+ place(o,best.t,best.c)}
+function commit(si,mv,d){const S=G.S,o=S.st[si].o,from=S.st[si].c;
+ if(mv.b)delete G.wo[wk(mv.b[0],mv.b[1])];
+ G.S=apply(S,si,mv,d);G.wo[wk(mv.to,d)]=o;G.last={from,to:mv.to,w:[mv.to,d]};G.sel=-1;G.pend=null;
+ G.log=`${NM[o]}: ${nm(from)}→${nm(mv.to)}${mv.b?' (벽 부수기)':''}, 벽 설치`;
+ if(isOver(G.S))return fin();
+ let sk='';for(let k=1;k<=G.n;k++){const q=(o+k)%G.n;if(hasMoves(G.S,q)){G.turn=q;if(q==o&&G.n>1)sk=' (다른 플레이어는 움직일 수 없어요)';break}if(k==G.n)return fin(true);else sk+=` ${NM[q]} 건너뜀`}
+ G.log+=sk;tick()}
+function fin(){G.over=true;const{sc,big}=score(G.S,true),ix=[...Array(G.n).keys()].sort((a,b)=>sc[b]-sc[a]||big[b]-big[a]);
+ const w=ix.filter(i=>sc[i]==sc[ix[0]]&&big[i]==big[ix[0]]);
+ G.msg=(w.length>1?'공동 승리: '+w.map(i=>NM[i]).join(', '):(w[0]==G.me?'🎉 승리! ':NM[w[0]]+' 승리 ')+'('+NM[w[0]]+')')+'<br>'+ix.map(i=>`${NM[i]} ${sc[i]}칸`).join(' · ');render()}
+function aiAct(){if(G.over)return;if(G.phase=='place')return aiPlace();
+ const S=G.S,p=G.turn,all=[];
+ S.st.forEach((s,si)=>{if(s.o==p)for(const mv of dests(S,si))for(const d of sides(S,mv))all.push({si,mv,d})});
+ for(const m of all){m.T=apply(S,m.si,m.mv,m.d);m.v=ev(m.T,p)+Math.random()*[5,1,.1][G.lv]}
+ all.sort((a,b)=>b.v-a.v);
+ if(G.lv==2){for(const m of all.slice(0,22)){const T=m.T;let q=-1;
+  if(isOver(T)){m.v=ev(T,p);continue}
+  for(let k=1;k<=T.n;k++){const c=(p+k)%T.n;if(hasMoves(T,c)){q=c;break}}
+  if(q<0||q==p){m.v=ev(T,p);continue}
+  let w=1e9;T.st.forEach((s,si)=>{if(s.o!=q)return;for(const mv of dests(T,si))for(const d of sides(T,mv)){const v=ev(apply(T,si,mv,d),p);if(v<w)w=v}});m.v=w+Math.random()*.05}
+  all.length=Math.min(all.length,22);all.sort((a,b)=>b.v-a.v)}
+ const m=all[0];commit(m.si,m.mv,m.d)}
+function cc(i){if(G.over)return;const S=G.S;
+ if(G.phase=='place'){const o=G.order[G.pi];if(o!=G.me||S.occ[i]>=0)return;const ts=typeFor(o);place(o,ts.includes(G.tt)?G.tt:ts[0],i);return}
+ if(G.turn!=G.me)return;
+ if(G.pend){if(i==G.pend.to)cancel();return}
+ const si=S.occ[i];
+ if(si>=0&&S.st[si].o==G.me){G.sel=dests(S,si).length?si:-1;render();return}
+ if(G.sel>=0){const m=dests(S,G.sel).find(x=>x.to==i);if(m){G.pend=m;render();return}}
+ G.sel=-1;render()}
+function wc(d){if(G.pend)commit(G.sel,G.pend,d)}
+function cancel(){G.pend=null;render()}
+const LT=['#ffb1b3','#a6caff','#ffe19a'];
+function render(){const S=G.S,C=comps(S),mine=G.turn==G.me&&G.phase=='play'&&!G.over;
+ let P=S;if(G.pend)P=apply(S,G.sel,G.pend,-1);
+ const X=c=>30+(c%7)*64,Y=c=>30+(c/7|0)*64;
+ let h=`<defs>${COL.map((c,i)=>`<radialGradient id="g${i}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${LT[i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>`).join('')}<filter id="sh" x="-30%" y="-30%" width="160%" height="175%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".65"/></filter><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#303845"/><stop offset="1" stop-color="#191e25"/></linearGradient></defs><rect width="488" height="488" rx="14" fill="url(#bg)"/><rect x="24" y="24" width="460" height="460" rx="8" fill="#12161b" stroke="#444e5c" stroke-width="2"/>`;
+ for(let c=0;c<49;c++){const m=C.mk[C.lab[c]],pu=pure(m),o=pu?Math.log2(m)|0:-1,alt=((c/7|0)+c%7)%2;
+  h+=`<rect x="${X(c)+2}" y="${Y(c)+2}" width="60" height="60" rx="5" fill="${alt?'#2b323c':'#262d36'}"/>`;
+  if(pu)h+=`<rect x="${X(c)+2}" y="${Y(c)+2}" width="60" height="60" rx="5" fill="${COL[o]}" fill-opacity=".22"/>`}
+ for(let i=0;i<7;i++)h+=`<text x="${62+i*64}" y="20" fill="#8f99a8" font-size="13" text-anchor="middle">${'ABCDEFG'[i]}</text><text x="12" y="${67+i*64}" fill="#8f99a8" font-size="13" text-anchor="middle">${i+1}</text>`;
+ for(let c=0;c<49;c++)for(const d of[1,2]){if(!(P.w[c]&(1<<d)))continue;const o=G.wo[wk(c,d)],x=X(c),y=Y(c),col=COL[o]||'#ccc';
+  const[a,b,e,f]=d==1?[x+64,y,x+64,y+64]:[x,y+64,x+64,y+64],q=`x1="${a}" y1="${b}" x2="${e}" y2="${f}" stroke-linecap="round"`;
+  h+=`<line ${q} stroke="${col}" stroke-width="12" opacity=".55" filter="url(#gl)"/><line ${q} stroke="#0a0c0f" stroke-width="11"/><line ${q} stroke="${col}" stroke-width="7"/><line ${q} stroke="#fff" stroke-opacity=".4" stroke-width="2"/>`}
+ if(G.last&&G.last.w){const[c,d]=G.last.w,x=X(c),y=Y(c),L=[[x,y,x+64,y],[x+64,y,x+64,y+64],[x,y+64,x+64,y+64],[x,y,x,y+64]][d];
+  h+=`<line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke="#fff" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>`}
+ P.st.forEach((s,si)=>{const x=X(s.c)+32,y=Y(s.c)+32,g=`fill="url(#g${s.o})" filter="url(#sh)"`;
+  if(si==G.sel)h+=`<circle class="ring" cx="${x}" cy="${y}" r="27" fill="none" stroke="#fff" stroke-width="3"/>`;
+  h+=s.t?`<circle cx="${x}" cy="${y}" r="19" ${g} stroke="#0b0d10" stroke-width="2"/><ellipse cx="${x-6}" cy="${y-8}" rx="6" ry="3.5" fill="#fff" opacity=".5"/>`
+   :`<rect x="${x-18}" y="${y-18}" width="36" height="36" rx="7" ${g} stroke="#0b0d10" stroke-width="2"/><rect x="${x-14}" y="${y-14}" width="28" height="28" rx="4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2"/>`;
+  if(G.last&&G.last.to==s.c&&!G.pend)h+=`<circle cx="${x}" cy="${y}" r="4" fill="#fff" fill-opacity=".85"/>`});
+ if(mine&&G.sel>=0&&!G.pend)for(const m of dests(S,G.sel)){const cx=X(m.to)+32,cy=Y(m.to)+32,k=m.b?'#ff4040':'#cfe0f5';
+  h+=`<circle class="dot" cx="${cx}" cy="${cy}" r="12" fill="${k}" fill-opacity=".25" stroke="${k}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${k}"/>`}
+ if(G.pend)for(const d of sides(S,G.pend)){const c=G.pend.to,x=X(c),y=Y(c),L=[[x+6,y,x+58,y],[x+64,y+6,x+64,y+58],[x+6,y+64,x+58,y+64],[x,y+6,x,y+58]][d],q=`x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke-linecap="round"`;
+  h+=`<line class="dot" ${q} stroke="${COL[G.me]}" stroke-width="10" stroke-opacity=".6"/><line ${q} stroke="#fff" stroke-opacity=".01" stroke-width="30" style="cursor:pointer" onclick="wc(${d})"/>`}
+ if(!G.pend)for(let c=0;c<49;c++)h+=`<rect x="${X(c)}" y="${Y(c)}" width="64" height="64" fill="transparent" style="cursor:pointer" onclick="cc(${c})"/>`;
+ else h+=`<rect x="${X(G.pend.to)+14}" y="${Y(G.pend.to)+14}" width="36" height="36" fill="transparent" style="cursor:pointer" onclick="cc(${G.pend.to})"/>`;
+ bd.innerHTML=h;
+ const sc=score(S).sc,cur=G.over?-1:G.phase=='place'?G.order[G.pi]:G.turn;
+ pls.innerHTML=[...Array(G.n).keys()].map(i=>`<div class="pl ${i==cur?'on':''}" style="border-top-color:${COL[i]};--c:${COL[i]}"><b>${NM[i]}${i==G.me?' · 나':' · AI'}</b><big>${sc[i]}<small>칸</small></big>${S.brk[i]?'<small style="color:#ffd77a">★ 벽부수기</small>':''}</div>`).join('');
+ let t='';
+ if(G.over)t=`<b>${G.msg}</b><div><button class="pri" onclick="setup.style.display='flex'" style="margin-top:8px">다시 하기</button></div>`;
+ else if(G.phase=='place'){const o=G.order[G.pi];
+  if(o==G.me){const ts=typeFor(o);if(ts.length>1){if(!ts.includes(G.tt))G.tt=0;t=`<b>놓을 말을 고르고 칸을 누르세요</b><div style="display:flex;gap:8px;margin-top:6px"><button onclick="G.tt=0;render()" ${G.tt==0?'class="pri"':''}>□ 사각</button><button onclick="G.tt=1;render()" ${G.tt==1?'class="pri"':''}>○ 원형</button></div>`}
+   else t=`<b>${ts[0]?'○ 원형':'□ 사각'} 말을 놓을 칸을 누르세요</b>`}
+  else t=`${NM[o]}(AI)가 말을 놓는 중…`}
+ else if(G.turn==G.me)t=G.pend?`<b>벽을 세울 면을 누르세요</b><span class="hint">깜빡이는 선 중 하나 · 되돌리려면 이동 취소</span>`:G.sel>=0?`<b>갈 칸을 누르세요</b><span class="hint">${S.brk[G.me]?'빨간 점은 벽을 부수고 가는 칸':'점이 있는 칸으로 이동'}</span>`:`<b>내 차례</b><span class="hint">움직일 말을 고르세요</span>`;
+ else t=`${NM[G.turn]}(AI)가 생각 중…`;
+ st.innerHTML=t+(G.log&&!G.over?`<span class="hint">${G.log}</span>`:'');
+ undo.style.display=G.pend?'':'none'}
+const $=id=>document.getElementById(id);var sn=$('sn'),ss=$('ss'),sl=$('sl'),setup=$('setup'),bd=$('bd'),pls=$('pls'),st=$('st'),undo=$('undo');
+</script></body></html>
