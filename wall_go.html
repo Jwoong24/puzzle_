@@ -12,7 +12,7 @@ h1{font:400 30px Jua,sans-serif;margin:0;color:#ff6b81;text-shadow:2px 2px 0 #ff
 #app{max-width:1000px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-areas:"hd" "pl" "st" "bd" "bt"}
 #hd{grid-area:hd;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 #pls{grid-area:pl;display:flex;gap:8px}#st{grid-area:st}
-#bw{grid-area:bd;justify-self:center;width:min(100%,calc(100vh - 250px),620px);min-width:280px}
+#bw{grid-area:bd;justify-self:center;width:min(100%,calc(100vh - 310px),620px);min-width:280px}
 #bt{grid-area:bt;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 svg{width:100%;height:auto;display:block;border-radius:22px;box-shadow:0 8px 0 var(--sh),0 14px 24px rgba(150,100,60,.25)}
 .card{background:var(--pn);border:3px solid var(--ln);border-radius:18px;padding:10px 14px;box-shadow:0 4px 0 var(--sh)}
@@ -27,6 +27,9 @@ button.pri{background:#ff8fa3;border-color:#ff6b81;color:#fff;box-shadow:0 4px 0
 .hint{color:var(--dim);font-size:13px}
 dialog{background:var(--pn);color:var(--tx);border:3px solid var(--ln);border-radius:22px;max-width:min(92vw,520px);max-height:88vh}
 dialog li{margin:5px 0}dialog::backdrop{background:rgba(90,67,52,.45)}
+.bnb{margin-top:12px;padding:9px 16px;border-radius:22px;text-align:center;background:var(--bc);color:#4a3426;box-shadow:0 4px 0 var(--dk);font-size:17px}
+.bar{display:block;height:6px;background:#fff9;border-radius:9px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:#fff;animation:bf linear forwards}
+@keyframes bf{from{width:0}to{width:100%}}
 /* title screen */
 #setup{position:fixed;inset:0;background:linear-gradient(170deg,#c9ecff,#fff0dc 55%,#ffd6e2);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px;overflow:auto}
 #setup .box{position:relative;width:min(100%,420px);display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;padding:8px 0}
@@ -59,13 +62,13 @@ dialog li{margin:5px 0}dialog::backdrop{background:rgba(90,67,52,.45)}
 @keyframes po{0%{transform:scale(0)}}
 @media(prefers-reduced-motion:reduce){.dot,.ring,.mv,.pop,.wp,.bo,.logo span,.go,.fl{animation:none}}
 @media(min-width:860px){#app{grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"hd hd" "bd pl" "bd st" "bd bt";align-items:start;grid-template-rows:auto auto auto 1fr}
-#pls{flex-direction:column}#bt{justify-content:flex-start}#bw{width:min(100%,calc(100vh - 110px),640px)}}
+#pls{flex-direction:column}#bt{justify-content:flex-start}#bw{width:min(100%,calc(100vh - 170px),640px)}}
 @media(max-width:420px){h1{font-size:25px}.logo{font-size:64px}.pl{padding:5px 7px}.pl big{font-size:20px}#app{padding:8px;gap:8px}}
 </style></head><body>
 <div id="app">
  <div id="hd"><h1>벽바둑 II</h1><span class="hint">□ 곧게 1~2칸 · ○ 1칸 + 꺾어 1칸</span></div>
  <div id="pls"></div><div class="card" id="st"></div>
- <div id="bw"><svg id="bd" viewBox="0 0 488 488"></svg></div>
+ <div id="bw"><svg id="bd" viewBox="0 0 488 488"></svg><div id="bn"></div></div>
  <div id="bt"><button id="undo" onclick="cancel()" style="display:none">이동 취소</button><button onclick="document.getElementById('rl').showModal()">규칙</button><button onclick="openSetup()">새 게임</button></div>
 </div>
 <div id="setup"><div class="box"><div class="logo"><span style="--i:0">벽</span><span style="--i:1">바</span><span style="--i:2">둑</span><b>II</b></div><div class="sub">벽을 세워 내 땅을 넓혀라!</div><div class="opt"><h4>인원</h4><div class="chips" data-t="sn"><button data-v="3" class=on>👥 3인전</button><button data-v="2">⚔️ 1:1</button></div></div><div class="opt"><h4>내 순서</h4><div class="chips" data-t="ss"><button data-v="-1" class=on>🎲 무작위</button><button data-v="0">1번 (선공)</button><button data-v="1">2번</button><button data-v="2">3번</button></div></div><div class="opt"><h4>AI 난이도</h4><div class="chips" data-t="sl"><button data-v="0">🐣 쉬움</button><button data-v="1">🙂 보통</button><button data-v="2" class=on>😎 어려움</button><button data-v="3">🔥 매우 어려움</button><button data-v="4">👑 고수</button><button data-v="5">🧠 마스터</button><button data-v="6">👹 최강</button></div></div><input type="hidden" id="sn" value="3"><input type="hidden" id="ss" value="-1"><input type="hidden" id="sl" value="2"><button class="pri go" onclick="start()">▶ 게임 시작</button><button id="resume" style="display:none" onclick="closeSetup()">돌아가기</button></div></div>
@@ -120,13 +123,13 @@ function ev(S,p,force){const C=comps(S),v=Array(S.n).fill(0);let mx=false;
  return(v[p]-o)*(mx||force?1:6)}
 
 let G=null;
-function start(){const n=+sn.value;let me=+ss.value;if(me<0||me>=n)me=Math.random()*n|0;
+function start(){if(WK){WK.terminate();WK=null}const n=+sn.value;let me=+ss.value;if(me<0||me>=n)me=Math.random()*n|0;
  const S={w:new Uint8Array(49),occ:new Int8Array(49).fill(-1),st:[],brk:n==3?[1,1,1]:[0,0,0],n};
  if(n==2)[[0,8],[0,40],[1,12],[1,36]].forEach(([o,c])=>{S.st.push({o,t:1,c});S.occ[c]=S.st.length-1});
- G={S,n,me,lv:+sl.value,order:n==3?[0,1,2,2,1,0]:[0,1,1,0],pi:0,turn:0,phase:'place',sel:-1,pend:null,last:null,wo:{},log:'',over:false,tt:0,msg:''};
+ G={gid:Math.random(),thinking:0,S,n,me,lv:+sl.value,order:n==3?[0,1,2,2,1,0]:[0,1,1,0],pi:0,turn:0,phase:'place',sel:-1,pend:null,last:null,wo:{},log:'',over:false,tt:0,msg:''};
  setup.style.display='none';tick()}
 function tick(){render();if(G.over)return;const p=G.phase=='place'?G.order[G.pi]:G.turn;
- if(p!=G.me)setTimeout(aiAct,G.phase=='place'?120:260)}
+ if(p!=G.me)requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(aiAct,G.phase=='place'?120:260)))}
 const wk=(c,d)=>d==0?cl(c,0)+',2':d==3?cl(c,3)+',1':c+','+d;
 function typeFor(o){const h=G.S.st.filter(s=>s.o==o).map(s=>s.t);return G.n==2?[0]:[0,1].filter(t=>!h.includes(t))}
 function place(o,t,c){const S=G.S;S.st.push({o,t,c});S.occ[c]=S.st.length-1;G.last={to:c};G.fx={pl:c};
@@ -165,25 +168,38 @@ function srch(T,q,dep,al,be,p,K,dl){
   if(mx){if(v>best)best=v;if(v>al)al=v}else{if(v<best)best=v;if(v<be)be=v}
   if(be<=al)break}
  return best}
-function deep(S,p,all){const L=[0,0,0,{t:1200,K:12,D:4},{t:3000,K:14,D:6},{t:6000,K:16,D:8},{t:12000,K:20,D:12}][G.lv],dl=Date.now()+L.t;
+const LV=[0,0,0,{t:1000,K:12,D:4},{t:2000,K:14,D:6},{t:4000,K:16,D:8},{t:7000,K:20,D:12}];
+function deep(S,p,all,lv){const L=LV[lv],dl=Date.now()+L.t;
  let best=all[0];
  for(let D=2;D<=L.D;D++){let cb=null,al=-1e9;
   try{for(const m of all){m.s=srch(m.T,nextP(m.T,p),D-1,al,1e9,p,L.K,dl);if(m.s>al){al=m.s;cb=m}}
    best=cb;all.sort((a,b)=>b.s-a.s)}catch(e){break}}
  return best}
-function aiAct(){if(G.over)return;if(G.phase=='place')return aiPlace();
- const S=G.S,p=G.turn,all=[];
+function choose(S,p,lv){const all=[];
  S.st.forEach((s,si)=>{if(s.o==p)for(const mv of dests(S,si))for(const d of sides(S,mv))all.push({si,mv,d})});
- for(const m of all){m.T=apply(S,m.si,m.mv,m.d);m.v=ev(m.T,p)+Math.random()*[5,1,.1,0,0,0,0][G.lv]}
+ for(const m of all){m.T=apply(S,m.si,m.mv,m.d);m.v=ev(m.T,p)+Math.random()*[5,1,.1,0,0,0,0][lv]}
  all.sort((a,b)=>b.v-a.v);
- if(G.lv>=3){const b=deep(S,p,all);commit(b.si,b.mv,b.d);return}
- if(G.lv==2){for(const m of all.slice(0,22)){const T=m.T;let q=-1;
+ if(lv>=3)return deep(S,p,all,lv);
+ if(lv==2){for(const m of all.slice(0,22)){const T=m.T;let q=-1;
   if(isOver(T)){m.v=ev(T,p);continue}
   for(let k=1;k<=T.n;k++){const c=(p+k)%T.n;if(hasMoves(T,c)){q=c;break}}
   if(q<0||q==p){m.v=ev(T,p);continue}
   let w=1e9;T.st.forEach((s,si)=>{if(s.o!=q)return;for(const mv of dests(T,si))for(const d of sides(T,mv)){const v=ev(apply(T,si,mv,d),p);if(v<w)w=v}});m.v=w+Math.random()*.05}
   all.length=Math.min(all.length,22);all.sort((a,b)=>b.v-a.v)}
- const m=all[0];commit(m.si,m.mv,m.d)}
+ return all[0]}
+let WK=null;
+function mkWorker(){try{const src='const DR='+JSON.stringify(DR)+',DC='+JSON.stringify(DC)+',LV='+JSON.stringify(LV)+';'+['cl','pure','mixed','cln','broke','sides','dests','apply','comps','isOver','hasMoves','ev','nextP','srch','deep','choose'].map(n=>{const f=eval(n).toString();return/^function/.test(f)?f:'const '+n+'='+f+';'}).join('\n')+'\nonmessage=e=>{const{S,p,lv}=e.data;const b=choose(S,p,lv);postMessage({si:b.si,mv:b.mv,d:b.d})}';
+ return new Worker(URL.createObjectURL(new Blob([src])))}catch(e){return null}}
+function bnHTML(){if(G.over)return'';const pl=G.phase=='place',cur=pl?G.order[G.pi]:G.turn;let t;
+ if(cur==G.me)t=pl?(typeFor(cur).length>1?'👉 말을 골라 칸에 놓으세요':'👉 말을 놓을 칸을 누르세요'):G.pend?'🧱 벽을 세울 면을 누르세요':G.sel>=0?'👣 갈 칸을 누르세요':'✨ 내 차례! 움직일 말을 고르세요';
+ else t=`🤔 ${NM[cur]} 생각 중…`+(G.thinking?`<span class="bar"><i style="animation-duration:${G.tl}ms"></i></span>`:'');
+ return`<div class="bnb" style="--bc:${COL[cur]};--dk:${DK[cur]}">${t}</div>`}
+function aiAct(){if(G.over)return;if(G.phase=='place')return aiPlace();
+ const S=G.S,p=G.turn,lv=G.lv,gid=G.gid;
+ const done=b=>{if(G.gid!=gid||G.over)return;G.thinking=0;commit(b.si,b.mv,b.d)};
+ if(lv>=3&&(WK||(WK=mkWorker()))){G.thinking=1;G.tl=LV[lv].t;bn.innerHTML=bnHTML();
+  WK.onmessage=e=>done(e.data);WK.onerror=()=>{WK=null;G.thinking=0;done(choose(S,p,lv))};WK.postMessage({S,p,lv});return}
+ done(choose(S,p,lv))}
 function cc(i){if(G.over)return;const S=G.S;
  if(G.phase=='place'){const o=G.order[G.pi];if(o!=G.me||S.occ[i]>=0)return;const ts=typeFor(o);place(o,ts.includes(G.tt)?G.tt:ts[0],i);return}
  if(G.turn!=G.me)return;
@@ -235,6 +251,6 @@ function render(){const S=G.S,C=comps(S),mine=G.turn==G.me&&G.phase=='play'&&!G.
  else if(G.turn==G.me)t=G.pend?`<b>벽을 세울 면을 누르세요</b><span class="hint">깜빡이는 선 중 하나 · 되돌리려면 이동 취소</span>`:G.sel>=0?`<b>갈 칸을 누르세요</b><span class="hint">${S.brk[G.me]?'빨간 점은 벽을 부수고 가는 칸':'점이 있는 칸으로 이동'}</span>`:`<b>내 차례!</b><span class="hint">움직일 말을 고르세요</span>`;
  else t=`${NM[G.turn]}(AI)가 생각 중…`;
  st.innerHTML=t+(G.log&&!G.over?`<span class="hint">${G.log}</span>`:'');
- undo.style.display=G.pend?'':'none'}
-const $=id=>document.getElementById(id);var resume=$('resume'),sn=$('sn'),ss=$('ss'),sl=$('sl'),setup=$('setup'),bd=$('bd'),pls=$('pls'),st=$('st'),undo=$('undo');
+ undo.style.display=G.pend?'':'none';bn.innerHTML=bnHTML()}
+const $=id=>document.getElementById(id);var bn=$('bn'),resume=$('resume'),sn=$('sn'),ss=$('ss'),sl=$('sl'),setup=$('setup'),bd=$('bd'),pls=$('pls'),st=$('st'),undo=$('undo');
 </script></body></html>
