@@ -122,7 +122,7 @@ function ev(S,p,force){const C=comps(S),v=Array(S.n).fill(0);let mx=false;
  let o=-1e9;for(let i=0;i<S.n;i++)if(i!=p)o=Math.max(o,v[i]);
  return(v[p]-o)*(mx||force?1:6)}
 
-let G=null;
+let G=null,YC=0,YE=1e18;
 function start(){if(WK){WK.terminate();WK=null}const n=+sn.value;let me=+ss.value;if(me<0||me>=n)me=Math.random()*n|0;
  const S={w:new Uint8Array(49),occ:new Int8Array(49).fill(-1),st:[],brk:n==3?[1,1,1]:[0,0,0],n};
  if(n==2)[[0,8],[0,40],[1,12],[1,36]].forEach(([o,c])=>{S.st.push({o,t:1,c});S.occ[c]=S.st.length-1});
@@ -155,31 +155,31 @@ function fin(){G.over=true;G.win=0;const{sc,big}=score(G.S,true),ix=[...Array(G.
  const w=ix.filter(i=>sc[i]==sc[ix[0]]&&big[i]==big[ix[0]]);
  G.msg=(w.length>1?'공동 승리: '+w.map(i=>NM[i]).join(', '):(w[0]==G.me?'🎉 승리! ':NM[w[0]]+' 승리 ')+'('+NM[w[0]]+')')+'<br>'+ix.map(i=>`${NM[i]} ${sc[i]}칸`).join(' · ');render();if(w.includes(G.me))confetti()}
 function nextP(T,q){for(let k=1;k<=T.n;k++){const c=(q+k)%T.n;if(hasMoves(T,c))return c}return-1}
-function srch(T,q,dep,al,be,p,K,dl){
+function* srch(T,q,dep,al,be,p,K,dl){
  if(dep==0||q<0||isOver(T))return ev(T,p);
- if(Date.now()>dl)throw 0;
+ if(Date.now()>dl)throw 0;if(++YC>=8){YC=0;if(performance.now()>YE)yield}
  let ms=[];T.st.forEach((s,si)=>{if(s.o==q)for(const mv of dests(T,si))for(const d of sides(T,mv))ms.push({si,mv,d})});
  if(!ms.length)return ev(T,p);
  const mx=q==p;
  for(const m of ms){m.T=apply(T,m.si,m.mv,m.d);m.v=ev(m.T,p)}
  ms.sort((a,b)=>mx?b.v-a.v:a.v-b.v);ms.length=Math.min(ms.length,K);
  let best=mx?-1e9:1e9;
- for(const m of ms){const v=srch(m.T,nextP(m.T,q),dep-1,al,be,p,K,dl);
+ for(const m of ms){const v=yield* srch(m.T,nextP(m.T,q),dep-1,al,be,p,K,dl);
   if(mx){if(v>best)best=v;if(v>al)al=v}else{if(v<best)best=v;if(v<be)be=v}
   if(be<=al)break}
  return best}
-const LV=[0,0,0,{t:1000,K:12,D:4},{t:2000,K:14,D:6},{t:4000,K:16,D:8},{t:7000,K:20,D:12}];
-function deep(S,p,all,lv){const L=LV[lv],dl=Date.now()+L.t;
+const LV=[0,0,0,{t:700,K:12,D:4},{t:1200,K:14,D:6},{t:2000,K:16,D:8},{t:3000,K:20,D:12}];
+function* deep(S,p,all,lv){const L=LV[lv],dl=Date.now()+L.t;if(all.length<2)return all[0];
  let best=all[0];
  for(let D=2;D<=L.D;D++){let cb=null,al=-1e9;
-  try{for(const m of all){m.s=srch(m.T,nextP(m.T,p),D-1,al,1e9,p,L.K,dl);if(m.s>al){al=m.s;cb=m}}
+  try{for(const m of all){m.s=yield* srch(m.T,nextP(m.T,p),D-1,al,1e9,p,L.K,dl);if(m.s>al){al=m.s;cb=m}}
    best=cb;all.sort((a,b)=>b.s-a.s)}catch(e){break}}
  return best}
-function choose(S,p,lv){const all=[];
+function* choose(S,p,lv){const all=[];
  S.st.forEach((s,si)=>{if(s.o==p)for(const mv of dests(S,si))for(const d of sides(S,mv))all.push({si,mv,d})});
  for(const m of all){m.T=apply(S,m.si,m.mv,m.d);m.v=ev(m.T,p)+Math.random()*[5,1,.1,0,0,0,0][lv]}
  all.sort((a,b)=>b.v-a.v);
- if(lv>=3)return deep(S,p,all,lv);
+ if(lv>=3)return yield* deep(S,p,all,lv);
  if(lv==2){for(const m of all.slice(0,22)){const T=m.T;let q=-1;
   if(isOver(T)){m.v=ev(T,p);continue}
   for(let k=1;k<=T.n;k++){const c=(p+k)%T.n;if(hasMoves(T,c)){q=c;break}}
@@ -188,18 +188,21 @@ function choose(S,p,lv){const all=[];
   all.length=Math.min(all.length,22);all.sort((a,b)=>b.v-a.v)}
  return all[0]}
 let WK=null;
-function mkWorker(){try{const src='const DR='+JSON.stringify(DR)+',DC='+JSON.stringify(DC)+',LV='+JSON.stringify(LV)+';'+['cl','pure','mixed','cln','broke','sides','dests','apply','comps','isOver','hasMoves','ev','nextP','srch','deep','choose'].map(n=>{const f=eval(n).toString();return/^function/.test(f)?f:'const '+n+'='+f+';'}).join('\n')+'\nonmessage=e=>{const{S,p,lv}=e.data;const b=choose(S,p,lv);postMessage({si:b.si,mv:b.mv,d:b.d})}';
+function mkWorker(){try{const src='let YC=0,YE=1e18;const DR='+JSON.stringify(DR)+',DC='+JSON.stringify(DC)+',LV='+JSON.stringify(LV)+';'+['cl','pure','mixed','cln','broke','sides','dests','apply','comps','isOver','hasMoves','ev','nextP','srch','deep','choose'].map(n=>{const f=eval(n).toString();return/^function/.test(f)?f:'const '+n+'='+f+';'}).join('\n')+'\nonmessage=e=>{const{S,p,lv}=e.data;const g=choose(S,p,lv);let r;do{r=g.next()}while(!r.done);const b=r.value;postMessage({si:b.si,mv:b.mv,d:b.d})}';
  return new Worker(URL.createObjectURL(new Blob([src])))}catch(e){return null}}
 function bnHTML(){if(G.over)return'';const pl=G.phase=='place',cur=pl?G.order[G.pi]:G.turn;let t;
- if(cur==G.me)t=pl?(typeFor(cur).length>1?'👉 말을 골라 칸에 놓으세요':'👉 말을 놓을 칸을 누르세요'):G.pend?'🧱 벽을 세울 면을 누르세요':G.sel>=0?'👣 갈 칸을 누르세요':'✨ 내 차례! 움직일 말을 고르세요';
+ if(cur==G.me)t=pl?(typeFor(cur).length>1?'👉 말을 골라 칸에 놓으세요':`👉 ${typeFor(cur)[0]?'○ 원형':'□ 사각'} 말을 놓을 칸을 누르세요`):G.pend?'🧱 벽을 세울 면을 누르세요':G.sel>=0?'👣 갈 칸을 누르세요':'✨ 내 차례! 움직일 말을 고르세요';
  else t=`🤔 ${NM[cur]} 생각 중…`+(G.thinking?`<span class="bar"><i style="animation-duration:${G.tl}ms"></i></span>`:'');
  return`<div class="bnb" style="--bc:${COL[cur]};--dk:${DK[cur]}">${t}</div>`}
 function aiAct(){if(G.over)return;if(G.phase=='place')return aiPlace();
  const S=G.S,p=G.turn,lv=G.lv,gid=G.gid;
  const done=b=>{if(G.gid!=gid||G.over)return;G.thinking=0;commit(b.si,b.mv,b.d)};
+ const local=()=>{const g=choose(S,p,lv);if(lv>=3){G.thinking=1;G.tl=LV[lv].t;bn.innerHTML=bnHTML()}
+  const step=()=>{if(G.gid!=gid||G.over)return;YE=performance.now()+24;const r=g.next();if(r.done)done(r.value);else setTimeout(step,0)};setTimeout(step,30)};
  if(lv>=3&&(WK||(WK=mkWorker()))){G.thinking=1;G.tl=LV[lv].t;bn.innerHTML=bnHTML();
-  WK.onmessage=e=>done(e.data);WK.onerror=()=>{WK=null;G.thinking=0;done(choose(S,p,lv))};WK.postMessage({S,p,lv});return}
- done(choose(S,p,lv))}
+  const wd=setTimeout(()=>{if(G.gid==gid&&!G.over&&G.thinking&&WK){WK.terminate();WK=null;local()}},LV[lv].t+2500);
+  WK.onmessage=e=>{clearTimeout(wd);done(e.data)};WK.onerror=()=>{clearTimeout(wd);WK=null;if(G.gid==gid&&!G.over)local()};WK.postMessage({S,p,lv});return}
+ local()}
 function cc(i){if(G.over)return;const S=G.S;
  if(G.phase=='place'){const o=G.order[G.pi];if(o!=G.me||S.occ[i]>=0)return;const ts=typeFor(o);place(o,ts.includes(G.tt)?G.tt:ts[0],i);return}
  if(G.turn!=G.me)return;
@@ -245,9 +248,9 @@ function render(){const S=G.S,C=comps(S),mine=G.turn==G.me&&G.phase=='play'&&!G.
  let t='';
  if(G.over)t=`<b style="font-weight:400;font-size:18px">${G.msg}</b><div><button class="pri" onclick="openSetup()" style="margin-top:8px">다시 하기</button></div>`;
  else if(G.phase=='place'){const o=G.order[G.pi];
-  if(o==G.me){const ts=typeFor(o);if(ts.length>1){if(!ts.includes(G.tt))G.tt=0;t=`<b>놓을 말을 고르고 칸을 누르세요</b><div style="display:flex;gap:8px;margin-top:6px"><button onclick="G.tt=0;render()" ${G.tt==0?'class="pri"':''}>□ 사각</button><button onclick="G.tt=1;render()" ${G.tt==1?'class="pri"':''}>○ 원형</button></div>`}
-   else t=`<b>${ts[0]?'○ 원형':'□ 사각'} 말을 놓을 칸을 누르세요</b>`}
-  else t=`${NM[o]}(AI)가 말을 놓는 중…`}
+  if(o==G.me){const ts=typeFor(o);if(ts.length>1){if(!ts.includes(G.tt))G.tt=0;t=`<b>말 배치 ${G.pi+1}/${G.order.length}</b><div style="display:flex;gap:8px;margin-top:6px"><button onclick="G.tt=0;render()" ${G.tt==0?'class="pri"':''}>□ 사각</button><button onclick="G.tt=1;render()" ${G.tt==1?'class="pri"':''}>○ 원형</button></div>`}
+   else t=`<b>말 배치 ${G.pi+1}/${G.order.length}</b>`}
+  else t=`<b>말 배치 ${G.pi+1}/${G.order.length}</b>`}
  else if(G.turn==G.me)t=G.pend?`<b>벽을 세울 면을 누르세요</b><span class="hint">깜빡이는 선 중 하나 · 되돌리려면 이동 취소</span>`:G.sel>=0?`<b>갈 칸을 누르세요</b><span class="hint">${S.brk[G.me]?'빨간 점은 벽을 부수고 가는 칸':'점이 있는 칸으로 이동'}</span>`:`<b>내 차례!</b><span class="hint">움직일 말을 고르세요</span>`;
  else t=`${NM[G.turn]}(AI)가 생각 중…`;
  st.innerHTML=t+(G.log&&!G.over?`<span class="hint">${G.log}</span>`:'');
